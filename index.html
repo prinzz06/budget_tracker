@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grocery Budget Tracker</title>
+<style>
+  :root { font-family: Arial, Helvetica, sans-serif; color: #202938; background: #f3f6fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px 14px 40px; }
+  .app { max-width: 760px; margin: auto; }
+  header { text-align: center; margin: 8px 0 22px; }
+  h1 { margin: 0 0 7px; font-size: clamp(1.7rem, 5vw, 2.3rem); }
+  header p { color: #667085; margin: 0; }
+  .card { background: white; border: 1px solid #e1e7ef; border-radius: 16px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 14px #1c31500a; }
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .metric { background: #f7f9fc; border-radius: 12px; padding: 14px 12px; min-width: 0; }
+  .metric span { display: block; color: #667085; font-size: .82rem; margin-bottom: 8px; }
+  .metric strong { font-size: clamp(1.05rem, 4vw, 1.45rem); overflow-wrap: anywhere; }
+  .balance strong { color: #087443; }
+  h2 { font-size: 1.15rem; margin: 0 0 14px; }
+  label { display: block; font-weight: 600; font-size: .92rem; margin: 12px 0 6px; }
+  input, select, button { font: inherit; }
+  input, select { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 9px; background: white; color: #202938; }
+  input:focus, select:focus { outline: 3px solid #dbeafe; border-color: #2563eb; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { border: 0; border-radius: 9px; padding: 12px 16px; cursor: pointer; font-weight: 700; }
+  .primary { width: 100%; background: #1769d2; color: white; margin-top: 16px; }
+  .secondary { background: #eaf1fb; color: #174b8c; }
+  .danger { background: #fff0f0; color: #b42318; }
+  .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+  .actions button { flex: 1; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 430px; }
+  th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid #edf0f4; font-size: .9rem; }
+  th { color: #667085; font-size: .8rem; }
+  td.amount, td.balance { text-align: right; white-space: nowrap; }
+  .empty { color: #667085; text-align: center; padding: 22px 8px; }
+  .note { color: #667085; font-size: .82rem; line-height: 1.45; margin: 12px 2px 0; }
+  #message { min-height: 1.2em; color: #b42318; font-size: .9rem; margin: 9px 0 0; }
+  @media (max-width: 520px) {
+    body { padding: 16px 10px 30px; }
+    .summary { grid-template-columns: 1fr; }
+    .metric { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .metric span { margin: 0; }
+    .row { grid-template-columns: 1fr; gap: 0; }
+    .card { padding: 15px; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>🛒 Grocery Budget Tracker</h1>
+    <p>Track your grocery purchases and see how much money is left.</p>
+  </header>
+
+  <section class="card">
+    <h2>Budget Summary</h2>
+    <div class="summary">
+      <div class="metric"><span>Beginning Budget</span><strong id="startDisplay">₱5,000.00</strong></div>
+      <div class="metric"><span>Total Purchases</span><strong id="spentDisplay">₱0.00</strong></div>
+      <div class="metric balance"><span>Remaining Balance</span><strong id="balanceDisplay">₱5,000.00</strong></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Set Beginning Budget</h2>
+    <label for="startingBudget">Beginning budget (₱)</label>
+    <input id="startingBudget" type="number" min="0" step="0.01" value="5000" inputmode="decimal">
+    <div class="actions">
+      <button class="secondary" id="saveBudget">Save Budget</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Add Grocery Purchase</h2>
+    <form id="purchaseForm">
+      <label for="item">Item / Description</label>
+      <input id="item" type="text" maxlength="80" placeholder="Example: Rice, chicken, vegetables" required>
+      <div class="row">
+        <div>
+          <label for="amount">Purchase Amount (₱)</label>
+          <input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00" inputmode="decimal" required>
+        </div>
+        <div>
+          <label for="date">Date</label>
+          <input id="date" type="date" required>
+        </div>
+      </div>
+      <button class="primary" type="submit">＋ Add Purchase</button>
+      <p id="message" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Purchase History</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Item</th><th style="text-align:right">Amount</th><th></th></tr></thead>
+        <tbody id="purchaseRows"></tbody>
+      </table>
+      <div class="empty" id="emptyState">No purchases entered yet.</div>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="clearForm" type="button">Clear Entry Fields</button>
+      <button class="danger" id="clearPurchases" type="button">Clear All Purchases</button>
+    </div>
+    <p class="note">Your entries are saved in this browser on this device. “Clear Entry Fields” only empties the form. “Clear All Purchases” removes the purchase history but keeps your beginning budget.</p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const KEY = 'groceryBudgetTracker_v1';
+  const $ = id => document.getElementById(id);
+  const money = value => new Intl.NumberFormat('en-PH', {
+    style: 'currency', currency: 'PHP'
+  }).format(value);
+  let state = { budget: 5000, purchases: [] };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && Number.isFinite(saved.budget) && Array.isArray(saved.purchases)) state = saved;
+  } catch (_) {}
+
+  const today = new Date();
+  $('date').value = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (_) { $('message').textContent = 'Could not save in this browser. You can still use the tracker while this page stays open.'; }
+  }
+
+  function render() {
+    const spent = state.purchases.reduce((sum, p) => sum + p.amount, 0);
+    $('startDisplay').textContent = money(state.budget);
+    $('spentDisplay').textContent = money(spent);
+    $('balanceDisplay').textContent = money(state.budget - spent);
+    $('startingBudget').value = state.budget;
+
+    const tbody = $('purchaseRows');
+    tbody.replaceChildren();
+    $('emptyState').hidden = state.purchases.length > 0;
+    state.purchases.forEach(p => {
+      const tr = document.createElement('tr');
+      const date = document.createElement('td'); date.textContent = p.date;
+      const item = document.createElement('td'); item.textContent = p.item;
+      const amount = document.createElement('td'); amount.className = 'amount'; amount.textContent = money(p.amount);
+      const action = document.createElement('td');
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'danger'; remove.textContent = 'Delete';
+      remove.setAttribute('aria-label', 'Delete ' + p.item);
+      remove.addEventListener('click', () => {
+        state.purchases = state.purchases.filter(x => x.id !== p.id);
+        save(); render();
+      });
+      action.append(remove);
+      tr.append(date, item, amount, action);
+      tbody.append(tr);
+    });
+  }
+
+  $('saveBudget').addEventListener('click', () => {
+    const value = Number($('startingBudget').value);
+    if (!Number.isFinite(value) || value < 0) {
+      $('message').textContent = 'Please enter a valid budget amount of zero or more.';
+      return;
+    }
+    state.budget = value;
+    save(); render();
+    $('message').textContent = 'Beginning budget saved.';
+  });
+
+  $('purchaseForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const item = $('item').value.trim();
+    const amount = Number($('amount').value);
+    const date = $('date').value;
+    const spent = state.purchases.reduce((sum, p) => sum + p.amount, 0);
+    if (!item || !date || !Number.isFinite(amount) || amount <= 0) {
+      $('message').textContent = 'Enter an item, date, and a purchase amount greater than zero.';
+      return;
+    }
+    if (amount > state.budget - spent) {
+      $('message').textContent = 'This purchase is more than the remaining budget. Please check the amount.';
+      return;
+    }
+    state.purchases.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2), item, amount, date });
+    save(); render();
+    $('purchaseForm').reset();
+    const now = new Date();
+    $('date').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    $('message').textContent = 'Purchase added. Your balance has been updated.';
+    $('item').focus();
+  });
+
+  $('clearForm').addEventListener('click', () => {
+    $('purchaseForm').reset();
+    const now = new Date();
+    $('date').value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    $('message').textContent = 'Entry fields cleared.';
+    $('item').focus();
+  });
+
+  $('clearPurchases').addEventListener('click', () => {
+    if (!confirm('Delete all grocery purchases? Your beginning budget will stay the same.')) return;
+    state.purchases = [];
+    save(); render();
+    $('message').textContent = 'All purchases cleared.';
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
